@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SnapStudio Pro - Custom Selfie & Video Camera</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Playfair for magazine design) -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;1,900&family=Share+Tech+Mono&display=swap"
+        rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                        mono: ['Share Tech Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fdf2f8',
+                            100: '#fce7f3',
+                            500: '#ec4899', // Hot Pink
+                            600: '#db2777',
+                            700: '#be185d',
+                            accent: '#8b5cf6', // Purple
+                            dark: '#0f172a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 100%);
+        }
+
+        /* Custom styled scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #ec4899;
+        }
+
+        /* Shutter button pulse */
+        .shutter-outer {
+            box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.2);
+            transition: all 0.2s ease-in-out;
+        }
+
+        .shutter-outer:hover {
+            box-shadow: 0 0 0 8px rgba(236, 72, 153, 0.4);
+            transform: scale(1.05);
+        }
+
+        .shutter-outer:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+
+<body class="text-slate-100 min-h-screen flex flex-col selection:bg-brand-500 selection:text-white overflow-x-hidden">
+
+    <!-- Top Navigation Header -->
+    <header class="border-b border-slate-800/80 bg-slate-900/80 sticky top-0 z-50 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3">
+                    <div
+                        class="bg-gradient-to-tr from-brand-600 to-brand-accent p-2.5 rounded-xl shadow-lg flex items-center justify-center text-white">
+                        <i class="fa-solid fa-camera-retro text-xl"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-black text-white tracking-wider uppercase">Snap<span
+                                class="text-brand-500">Studio</span> <span
+                                class="text-xs font-bold px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-500 ml-1">Pro</span></span>
+                        <span class="text-[10px] block text-slate-400 font-semibold -mt-1">Selfie & Video Layout
+                            Suite</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-3">
+                    <!-- Feed Mode Switcher Indicator -->
+                    <button onclick="toggleVirtualMode()" id="feed-mode-badge"
+                        class="text-xs bg-purple-950/40 text-purple-400 border border-purple-700/40 font-bold px-3 py-1.5 rounded-full uppercase tracking-wider shadow flex items-center gap-1.5 hover:bg-purple-900/40 transition-all">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Mode: <span id="feed-mode-text">Virtual
+                            Camera</span>
+                    </button>
+                    <span id="camera-badge"
+                        class="text-[11px] bg-amber-950/40 text-amber-500 border border-amber-700/40 font-bold px-3 py-1.5 rounded-full uppercase tracking-wider shadow flex items-center gap-1.5">
+                        <span class="h-2 w-2 rounded-full bg-amber-500 animate-pulse"></span> Virtual Ready
+                    </span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main
+        class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col lg:flex-row gap-6 items-stretch">
+
+        <!-- Left Column: Camera Viewfinder & Frame Preview -->
+        <div class="flex-1 flex flex-col space-y-4">
+            <!-- Viewfinder Card Wrapper -->
+            <div
+                class="relative bg-slate-900/90 border border-slate-800 rounded-3xl p-4 shadow-2xl flex-grow flex flex-col justify-center items-center min-h-[400px] sm:min-h-[500px] overflow-hidden">
+
+                <!-- Screen Flash Overlay -->
+                <div id="flash-overlay"
+                    class="absolute inset-0 bg-white opacity-0 pointer-events-none z-40 transition-opacity duration-100">
+                </div>
+
+                <!-- Countdown Timer Overlay -->
+                <div id="countdown-overlay"
+                    class="absolute inset-0 bg-slate-950/85 z-30 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-200">
+                    <span id="countdown-number"
+                        class="text-9xl font-black text-brand-500 scale-50 transition-transform duration-300">3</span>
+                </div>
+
+                <!-- Live Canvas Stream & Secret Helper Video -->
+                <div
+                    class="relative w-full max-w-2xl aspect-[4/3] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800/80 shadow-inner flex items-center justify-center">
+
+                    <!-- Hidden video node holding raw feed -->
+                    <video id="webcam-raw" class="hidden" autoplay playsinline muted></video>
+
+                    <!-- Render canvas that blends raw video + filters + background design borders -->
+                    <canvas id="viewfinder-canvas"
+                        class="w-full h-full object-cover transition-all duration-300 cursor-crosshair"></canvas>
+
+                    <!-- Overlay UI Elements for Retro Cam Feel -->
+                    <div id="cam-overlay-elements"
+                        class="absolute inset-0 pointer-events-none p-4 flex flex-col justify-between z-20 font-mono text-xs text-brand-500 opacity-60">
+                        <div class="flex justify-between w-full">
+                            <span class="flex items-center gap-1"><i
+                                    class="fa-solid fa-circle text-red-500 animate-pulse"></i> SIMULATOR ACTIVE</span>
+                            <span id="vhs-time-stamp">00:00:00</span>
+                        </div>
+                        <div class="flex justify-between w-full items-end">
+                            <span id="resolution-indicator">800 x 600</span>
+                            <span class="flex items-center gap-1"><i class="fa-solid fa-battery-three-quarters"></i>
+                                100%</span>
+                        </div>
+                    </div>
+
+                    <!-- Recording indicator dot -->
+                    <div id="recording-dot"
+                        class="absolute top-4 left-4 bg-rose-600 text-white font-bold px-2.5 py-1 rounded-md text-[10px] tracking-wider uppercase items-center gap-1.5 hidden animate-pulse z-20">
+                        <span class="h-1.5 w-1.5 rounded-full bg-white"></span> REC <span
+                            id="recording-duration">00:00</span>
+                    </div>
+
+                    <!-- Permission & Simulator Onboarding Dialog if Camera doesn't load -->
+                    <div id="permission-placeholder"
+                        class="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center text-center p-6 space-y-4 z-10 transition-all duration-300">
+                        <div
+                            class="bg-gradient-to-tr from-purple-500 to-brand-500 text-white p-5 rounded-full border border-brand-500/20 shadow-lg">
+                            <i class="fa-solid fa-wand-magic-sparkles text-4xl animate-bounce"></i>
+                        </div>
+                        <div class="max-w-md">
+                            <h3 class="text-xl font-bold text-white">Choose Your Image Source</h3>
+                            <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">We noticed you might be in a
+                                preview frame or don't have camera permissions enabled. Use our interactive **Virtual
+                                Simulator** with custom image uploads to try out all template designs!</p>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-3 w-full max-w-sm">
+                            <button onclick="useVirtualSimulator()"
+                                class="flex-1 bg-gradient-to-r from-purple-600 to-brand-600 hover:from-purple-700 hover:to-brand-700 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 text-xs">
+                                <i class="fa-solid fa-user-astronaut"></i> Virtual Simulator
+                            </button>
+                            <button onclick="initializeCamera()"
+                                class="flex-1 bg-slate-850 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 text-xs">
+                                <i class="fa-solid fa-video"></i> Try Real Camera
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom bottom layout inside viewport frame to customize overlay options on-the-fly -->
+                <div id="canvas-text-prompt-box"
+                    class="w-full max-w-2xl mt-4 hidden grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950/40 p-3 rounded-2xl border border-slate-800">
+                    <div>
+                        <label
+                            class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Customize
+                            Frame Text</label>
+                        <input type="text" id="frame-custom-text" value="SMILE! ✨" oninput="triggerRedraw()"
+                            placeholder="Type custom message..."
+                            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-medium text-white focus:border-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label
+                            class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Magazine
+                            Sub-header</label>
+                        <input type="text" id="frame-custom-sub" value="THE AESTHETIC ISSUE" oninput="triggerRedraw()"
+                            placeholder="Sub-heading..."
+                            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-medium text-white focus:border-brand-500 focus:outline-none">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Interactive Controls & Settings -->
+        <div class="w-full lg:w-[420px] flex flex-col space-y-6">
+
+            <!-- Shutter Control Center -->
+            <div
+                class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col items-center justify-between text-center relative">
+                <span class="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-4">Shutter Station</span>
+
+                <!-- Mode Select Tab Slider -->
+                <div class="flex bg-slate-950 rounded-2xl p-1.5 border border-slate-800 w-full mb-6">
+                    <button id="mode-photo" onclick="switchMode('photo')"
+                        class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-camera"></i> Photo Mode
+                    </button>
+                    <button id="mode-video" onclick="switchMode('video')"
+                        class="flex-1 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 text-xs font-bold transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-video"></i> Video Mode
+                    </button>
+                </div>
+
+                <!-- Interactive Core Shutter Elements -->
+                <div class="flex items-center justify-center gap-6 w-full mb-6">
+                    <!-- Countdown Settings Trigger -->
+                    <button id="btn-timer" onclick="cycleTimer()"
+                        class="h-12 w-12 bg-slate-950 border border-slate-800 rounded-full flex flex-col items-center justify-center text-slate-400 hover:text-brand-500 hover:border-brand-500/50 transition-all"
+                        title="Toggle Countdown Timer">
+                        <i id="timer-icon" class="fa-solid fa-clock text-sm"></i>
+                        <span id="timer-label" class="text-[8px] font-black -mt-0.5">Off</span>
+                    </button>
+
+                    <!-- Main Capture Shutter Button -->
+                    <button onclick="triggerAction()"
+                        class="shutter-outer h-20 w-20 rounded-full bg-slate-950 border-4 border-slate-800 p-1 flex items-center justify-center relative cursor-pointer"
+                        title="Trigger Capture">
+                        <div id="shutter-inner"
+                            class="h-full w-full rounded-full bg-gradient-to-tr from-brand-600 to-brand-accent transition-all duration-300">
+                        </div>
+                        <!-- Video Recording Square Center Element -->
+                        <div id="shutter-inner-video"
+                            class="h-6 w-6 rounded bg-rose-600 scale-0 opacity-0 absolute transition-all duration-300">
+                        </div>
+                    </button>
+
+                    <!-- Camera Front/Back Swapper Toggle -->
+                    <button id="flip-btn" onclick="toggleFacingMode()"
+                        class="h-12 w-12 bg-slate-950 border border-slate-800 rounded-full flex flex-col items-center justify-center text-slate-400 hover:text-brand-500 hover:border-brand-500/50 transition-all"
+                        title="Flip Camera Stream">
+                        <i class="fa-solid fa-camera-rotate text-sm"></i>
+                        <span class="text-[8px] font-black -mt-0.5">Flip</span>
+                    </button>
+                </div>
+
+                <!-- Auxiliary Flash and Feed Switcher Row -->
+                <div class="grid grid-cols-2 gap-3 w-full border-t border-slate-800/80 pt-4">
+                    <!-- Toggle Live Feed vs Simulation Mode -->
+                    <button onclick="toggleVirtualMode()"
+                        class="bg-slate-950 hover:bg-slate-850 border border-slate-800 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 text-slate-300">
+                        <span class="text-[9px] text-slate-500 font-bold uppercase">Feed Source</span>
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-sliders text-purple-400"></i> <b
+                                id="feed-source-label">VIRTUAL</b></span>
+                    </button>
+
+                    <!-- Custom Selfie Upload to act as camera input -->
+                    <button onclick="triggerVirtualUpload()"
+                        class="bg-slate-950 hover:bg-slate-850 border border-slate-800 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 text-slate-300">
+                        <span class="text-[9px] text-slate-500 font-bold uppercase">Simulator Image</span>
+                        <span class="flex items-center gap-1.5"><i
+                                class="fa-solid fa-cloud-arrow-up text-brand-500"></i> <b>UPLOAD PHOTO</b></span>
+                    </button>
+                    <!-- Hidden input to read local user files -->
+                    <input type="file" id="virtual-image-uploader" accept="image/*" class="hidden"
+                        onchange="loadCustomVirtualImage(event)">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 w-full mt-3">
+                    <button id="btn-flash" onclick="toggleFlash()"
+                        class="bg-slate-950 hover:bg-slate-850 border border-slate-800 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 text-slate-400">
+                        <i class="fa-solid fa-bolt-lightning text-amber-500"></i>
+                        <span>Flash: <b id="flash-status">OFF</b></span>
+                    </button>
+                    <button id="btn-sound" onclick="toggleSound()"
+                        class="bg-slate-950 hover:bg-slate-850 border border-slate-800 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 text-slate-400">
+                        <i id="sound-icon" class="fa-solid fa-volume-high text-brand-500"></i>
+                        <span>Sound: <b id="sound-status">ON</b></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive Background Designs Selector -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 text-[10px] font-bold uppercase tracking-widest">Background
+                        Designs</span>
+                    <span id="active-frame-label" class="text-xs text-brand-500 font-extrabold">None (Clean View)</span>
+                </div>
+
+                <!-- Frame Grid List -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="setFrame('none')"
+                        class="frame-select-btn p-3 bg-slate-950 border-2 border-brand-500 rounded-2xl flex flex-col items-center justify-center text-center hover:border-brand-500 transition-all gap-1.5 text-slate-300">
+                        <i class="fa-regular fa-square text-base"></i>
+                        <span class="text-[10px] font-bold">Raw</span>
+                    </button>
+                    <button onclick="setFrame('polaroid')"
+                        class="frame-select-btn p-3 bg-slate-950 border-2 border-slate-800 rounded-2xl flex flex-col items-center justify-center text-center hover:border-brand-500 transition-all gap-1.5 text-slate-400">
+                        <i class="fa-solid fa-box text-base"></i>
+                        <span class="text-[10px] font-bold">Polaroid</span>
+                    </button>
+                    <button onclick="setFrame('cyberpunk')"
+                        class="frame-select-btn p-3 bg-slate-950 border-2 border-slate-800 rounded-2xl flex flex-col items-center justify-center text-center hover:border-brand-500 transition-all gap-1.5 text-slate-400">
+                        <i class="fa-solid fa-gamepad text-base"></i>
+                        <span class="text-[10px] font-bold">Cyberpunk</span>
+                    </button>
+                    <button onclick="setFrame('flowers')"
+                        class="frame-select-btn p-3 bg-slate-950 border-2 border-slate-800 rounded-2xl flex flex-col items-center justify-center text-center hover:border-brand-500 transition-all gap-1.5 text-slate-400">
+                        <i class="fa-solid fa-seedling text-base"></i>
+                        <span class="text-[10px] font-bold">Flowers</span>
+                    </button>
+                    <button onclick="setFrame('magazine')"
+                        class="frame-select-btn p-3 bg-slate-950 border-2 border-slate-800 rounded-2xl flex flex-col items-center justify-center text-center hover:border-brand-500 transition-all gap-1.5 text-slate-400">
+                        <i class="fa-solid fa-book-open text-base"></i>
+                        <span class="text-[10px] font-bold">Magazine</span>
+                    </button>
+                    <button onclick="setFrame('vhs')"
+                        class="frame-select-btn p-3 bg-slate-950 border-2 border-slate-800 rounded-2xl flex flex-col items-center justify-center text-center hover:border-brand-500 transition-all gap-1.5 text-slate-400">
+                        <i class="fa-solid fa-tv text-base"></i>
+                        <span class="text-[10px] font-bold">VHS 1996</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive Live Filters Selector -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 text-[10px] font-bold uppercase tracking-widest">Active Filters</span>
+                    <span id="active-filter-label" class="text-xs text-brand-500 font-extrabold">Normal</span>
+                </div>
+
+                <!-- Horizontal scrolling filter list -->
+                <div class="flex gap-2.5 overflow-x-auto pb-1.5">
+                    <button onclick="setFilter('normal', this)"
+                        class="filter-btn flex-shrink-0 px-4 py-2 bg-brand-500 text-white text-[11px] font-bold rounded-xl border border-transparent transition-all">Normal</button>
+                    <button onclick="setFilter('grayscale', this)"
+                        class="filter-btn flex-shrink-0 px-4 py-2 bg-slate-950 text-slate-300 hover:text-white text-[11px] font-bold rounded-xl border border-slate-800 transition-all">Mono</button>
+                    <button onclick="setFilter('warm', this)"
+                        class="filter-btn flex-shrink-0 px-4 py-2 bg-slate-950 text-slate-300 hover:text-white text-[11px] font-bold rounded-xl border border-slate-800 transition-all">Warm
+                        Golden</button>
+                    <button onclick="setFilter('cool', this)"
+                        class="filter-btn flex-shrink-0 px-4 py-2 bg-slate-950 text-slate-300 hover:text-white text-[11px] font-bold rounded-xl border border-slate-800 transition-all">Cool
+                        Dream</button>
+                    <button onclick="setFilter('sepia', this)"
+                        class="filter-btn flex-shrink-0 px-4 py-2 bg-slate-950 text-slate-300 hover:text-white text-[11px] font-bold rounded-xl border border-slate-800 transition-all">Vintage
+                        Sepia</button>
+                    <button onclick="setFilter('cyber', this)"
+                        class="filter-btn flex-shrink-0 px-4 py-2 bg-slate-950 text-slate-300 hover:text-white text-[11px] font-bold rounded-xl border border-slate-800 transition-all">Neon
+                        Cyber</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Captured Gallery Drawer Bar -->
+    <div class="bg-slate-900 border-t border-slate-800/80 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <span
+                        class="bg-slate-850 p-1.5 rounded-lg border border-slate-800 text-brand-500 flex items-center justify-center">
+                        <i class="fa-solid fa-images text-xs"></i>
+                    </span>
+                    <h3 class="font-extrabold text-white text-sm uppercase tracking-wide">Recent Captures Gallery</h3>
+                </div>
+                <button onclick="clearGallery()"
+                    class="text-slate-500 hover:text-rose-500 text-xs font-bold transition-all flex items-center gap-1.5">
+                    <i class="fa-solid fa-trash-can"></i> Clear Gallery
+                </button>
+            </div>
+
+            <!-- Dynamic Gallery Grid wrapper -->
+            <div id="gallery-container" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-4 min-h-[100px] py-1">
+                <!-- Fallback empty prompt inside gallery -->
+                <div
+                    class="col-span-full py-10 flex flex-col items-center text-center text-slate-500 border border-dashed border-slate-800 rounded-2xl">
+                    <i class="fa-regular fa-image text-3xl mb-1.5 text-slate-600"></i>
+                    <p class="text-xs">Your captures will appear here. Snaps are processed entirely in-browser!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- App System Notification Toast Node -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 space-y-2 pointer-events-none max-w-sm w-full px-4">
+    </div>
+
+    <!-- Modal Viewport for Large Media Preview -->
+    <div id="preview-modal"
+        class="fixed inset-0 bg-slate-950/90 z-[100] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div
+            class="bg-slate-900 border border-slate-800 w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950/40">
+                <h4 class="font-extrabold text-white text-sm">Media Preview Details</h4>
+                <button onclick="closePreviewModal()"
+                    class="text-slate-400 hover:text-white p-1 rounded-full bg-slate-800 hover:bg-slate-750 transition-all">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-6 flex-grow flex items-center justify-center max-h-[60vh] overflow-hidden bg-slate-950">
+                <!-- Large Image node template -->
+                <img id="modal-img-node" src="" class="max-w-full max-h-full object-contain rounded-xl hidden"
+                    alt="Captured Frame">
+                <!-- Large Video node template -->
+                <video id="modal-video-node" src="" class="max-w-full max-h-full object-contain rounded-xl hidden"
+                    controls autoplay loop></video>
+            </div>
+            <div class="p-4 bg-slate-950/80 border-t border-slate-800 flex justify-between items-center">
+                <span id="modal-type-info" class="text-xs font-semibold text-slate-400">Captured: Photo</span>
+                <div class="flex items-center gap-2">
+                    <button id="modal-copy-btn" onclick="copyModalToClipboard()"
+                        class="bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-800 font-bold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-copy"></i> Copy Frame
+                    </button>
+                    <a id="modal-download-btn" href="#" download="snapstudio_media.png"
+                        class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-download"></i> Download Media
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- App Implementation Scripts and Canvas Engine -->
+    <script>
+        let state = {
+            activeMode: 'photo', // 'photo' or 'video'
+            facingMode: 'user', // 'user' (front selfie) or 'environment' (back)
+            activeFrame: 'none', // 'none', 'polaroid', 'cyberpunk', 'flowers', 'magazine', 'vhs'
+            activeFilter: 'normal', // 'normal', 'grayscale', 'warm', 'cool', 'sepia', 'cyber'
+            isFlashEnabled: false,
+            isSoundEnabled: true,
+            countdownValue: 0, // 0 (off), 3, 5 seconds
+
+            cameraStream: null,
+            mediaRecorder: null,
+            recordedChunks: [],
+            isRecording: false,
+            recordingSeconds: 0,
+            recordingTimerInterval: null,
+
+            captures: [], // dynamic list stored in memory/localStorage
+
+            canvasContext: null,
+            renderLoopId: null,
+
+            // FALLBACK SIMULATION OPTIONS
+            useVirtualFeed: true, // Starts with simulator mode to guarantee initial visuals
+            virtualImage: null, // loaded user image if uploaded
+            animationFrameCounter: 0,
+            mouseX: 400,
+            mouseY: 300
+        };
+
+        const canvas = document.getElementById('viewfinder-canvas');
+        const videoElement = document.getElementById('webcam-raw');
+
+        // Load existing storage logs
+        window.onload = function () {
+            // Guarantee canvas has default operational coordinates from tick-one
+            canvas.width = 800;
+            canvas.height = 600;
+            state.canvasContext = canvas.getContext('2d');
+
+            const savedCaptures = localStorage.getItem('snapstudio_media_list');
+            if (savedCaptures) {
+                try {
+                    state.captures = JSON.parse(savedCaptures);
+                    renderGalleryUI();
+                } catch (e) {
+                    console.warn('Error loading saves:', e);
+                }
+            }
+
+            // Track mouse to move Virtual Avatar eyes/face
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                state.mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+                state.mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+            });
+
+            // Bind contextual real-time timestamp clock
+            setInterval(updateVhsTimestamp, 1000);
+
+            // Start Render Loop immediately to display the simulator visual feed
+            startCanvasRenderLoop();
+
+            // Check if user has prompt permission cached, or try starting live cam
+            initializeCamera(true); // silent attempt
+        };
+
+        // Standard Toast Handler replacing alert()
+        function triggerToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            toast.className = `flex items-center space-x-3 p-4 rounded-xl border shadow-xl text-xs bg-slate-900 border-slate-800 text-white transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto max-w-sm w-full`;
+
+            let iconMarkup = '<i class="fa-solid fa-circle-check text-brand-500 text-lg"></i>';
+            if (type === 'error') {
+                iconMarkup = '<i class="fa-solid fa-circle-exclamation text-rose-500 text-lg"></i>';
+            } else if (type === 'info') {
+                iconMarkup = '<i class="fa-solid fa-circle-info text-cyan-400 text-lg"></i>';
+            }
+
+            toast.innerHTML = `${iconMarkup} <span class="font-medium">${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => toast.classList.remove('translate-y-2', 'opacity-0'), 50);
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        async function initializeCamera(silent = false) {
+            const constraints = {
+                video: {
+                    facingMode: state.facingMode,
+                    width: { ideal: 1280 },
+                    height: { ideal: 960 }
+                },
+                audio: true // Required for full high fidelity video recording
+            };
+
+            try {
+                // Request camera permission
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                state.cameraStream = stream;
+                videoElement.srcObject = stream;
+
+                // Camera accessed successfully! Swap feed mode parameters.
+                state.useVirtualFeed = false;
+                updateFeedUIAccess();
+
+                // Setup rendering canvas properties when metadata loaded
+                videoElement.onloadedmetadata = () => {
+                    canvas.width = 800;
+                    canvas.height = 600;
+                    state.canvasContext = canvas.getContext('2d');
+                };
+                if (!silent) {
+                    triggerToast("Real-time webcam feed activated!");
+                }
+            } catch (error) {
+                console.warn("Real Camera access restricted or unavailable:", error.message);
+
+                // Try fallback without audio to avoid hardware conflict errors
+                try {
+                    const fallbackStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: state.facingMode }
+                    });
+                    state.cameraStream = fallbackStream;
+                    videoElement.srcObject = fallbackStream;
+                    state.useVirtualFeed = false;
+                    updateFeedUIAccess();
+
+                    videoElement.onloadedmetadata = () => {
+                        canvas.width = 800;
+                        canvas.height = 600;
+                        state.canvasContext = canvas.getContext('2d');
+                    };
+                } catch (fallbackError) {
+                    if (!silent) {
+                        triggerToast("Webcam blocked or unavailable. Interactive Virtual Simulator loaded!", "info");
+                    }
+                    useVirtualSimulator();
+                }
+            }
+        }
+
+        // Trigger simulator feed directly
+        function useVirtualSimulator() {
+            state.useVirtualFeed = true;
+            updateFeedUIAccess();
+            document.getElementById('permission-placeholder').classList.add('hidden');
+        }
+
+        function updateFeedUIAccess() {
+            const sourceLabel = document.getElementById('feed-source-label');
+            const modeText = document.getElementById('feed-mode-text');
+            const badge = document.getElementById('camera-badge');
+            const flipBtn = document.getElementById('flip-btn');
+
+            if (state.useVirtualFeed) {
+                sourceLabel.innerText = "VIRTUAL FEED";
+                modeText.innerText = "Virtual Camera";
+                badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-purple-500 animate-pulse"></span> Virtual Ready`;
+                badge.className = "text-[11px] bg-purple-950/40 text-purple-400 border border-purple-700/40 font-bold px-3 py-1.5 rounded-full uppercase tracking-wider shadow flex items-center gap-1.5";
+
+                // Hide instruction overlays if they click simulator
+                document.getElementById('permission-placeholder').classList.add('hidden');
+                flipBtn.classList.add('opacity-50', 'pointer-events-none');
+            } else {
+                sourceLabel.innerText = "LIVE WEBCAM";
+                modeText.innerText = "Live Webcam";
+                badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-500 animate-ping"></span> Live WebCam`;
+                badge.className = "text-[11px] bg-emerald-950/40 text-emerald-500 border border-emerald-700/40 font-bold px-3 py-1.5 rounded-full uppercase tracking-wider shadow flex items-center gap-1.5";
+                flipBtn.classList.remove('opacity-50', 'pointer-events-none');
+            }
+        }
+
+        function toggleVirtualMode() {
+            if (state.useVirtualFeed) {
+                // Try to reconnect real camera
+                initializeCamera(false);
+            } else {
+                useVirtualSimulator();
+                triggerToast("Switched to customizable Interactive Virtual Simulator.", "info");
+            }
+        }
+
+        function triggerVirtualUpload() {
+            document.getElementById('virtual-image-uploader').click();
+        }
+
+        function loadCustomVirtualImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    state.virtualImage = img;
+                    state.useVirtualFeed = true;
+                    updateFeedUIAccess();
+                    triggerToast("Custom simulator selfie photo imported successfully!");
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Swaps between front/back selfie sensors
+        function toggleFacingMode() {
+            if (state.useVirtualFeed) return;
+            state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+            initializeCamera();
+            triggerToast(`Switched camera sensor orientation.`);
+        }
+
+        // Clock display handler inside viewfinder layout
+        function updateVhsTimestamp() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString([], { hour12: false });
+            const tsEl = document.getElementById('vhs-time-stamp');
+            if (tsEl) tsEl.innerText = timeStr;
+        }
+
+        function startCanvasRenderLoop() {
+            if (state.renderLoopId) {
+                cancelAnimationFrame(state.renderLoopId);
+            }
+
+            function renderStep() {
+                drawFrameToCanvas();
+                state.animationFrameCounter++;
+                state.renderLoopId = requestAnimationFrame(renderStep);
+            }
+            state.renderLoopId = requestAnimationFrame(renderStep);
+        }
+
+        // Core draw handler containing template algorithms
+        function drawFrameToCanvas() {
+            const ctx = state.canvasContext;
+            if (!ctx) return;
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Draw Feed Source (either Web Camera, Uploaded Image, or Avatar animation)
+            if (state.useVirtualFeed) {
+                if (state.virtualImage) {
+                    // Draw user uploaded image beautifully scaled to cover
+                    drawScaledImage(ctx, state.virtualImage, w, h);
+                } else {
+                    // Draw Interactive Vector Avatar Selfie Simulator
+                    drawInteractiveAvatar(ctx, w, h);
+                }
+            } else {
+                // Draw Web Camera Frame
+                if (videoElement.readyState === videoElement.HAVE_ENOUGH_DATA) {
+                    ctx.save();
+                    if (state.facingMode === 'user') {
+                        ctx.translate(w, 0);
+                        ctx.scale(-1, 1);
+                    }
+                    ctx.drawImage(videoElement, 0, 0, w, h);
+                    ctx.restore();
+                } else {
+                    // Fallback to avatar if webcam is selected but still loading
+                    drawInteractiveAvatar(ctx, w, h);
+                }
+            }
+
+            // 2. Apply Custom Image Filter Processing Layer
+            applyCanvasFilter(ctx, w, h);
+
+            // 3. Draw Background Design Template Frames on Top
+            drawSelectedTemplate(ctx, w, h);
+        }
+
+        // Draw custom uploaded images maintaining proportions
+        function drawScaledImage(ctx, img, w, h) {
+            const imgRatio = img.width / img.height;
+            const canvasRatio = w / h;
+            let dWidth, dHeight, dx, dy;
+
+            if (imgRatio > canvasRatio) {
+                dHeight = h;
+                dWidth = h * imgRatio;
+                dx = (w - dWidth) / 2;
+                dy = 0;
+            } else {
+                dWidth = w;
+                dHeight = w / imgRatio;
+                dx = 0;
+                dy = (h - dHeight) / 2;
+            }
+            ctx.drawImage(img, dx, dy, dWidth, dHeight);
+        }
+
+        // Responsive 2D Virtual Selfie Avatar Generator (Blinks, looks around, smiles)
+        function drawInteractiveAvatar(ctx, w, h) {
+            // Background cosmic gradients
+            const pulse = Math.sin(state.animationFrameCounter * 0.02);
+            const gradient = ctx.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w);
+            gradient.addColorStop(0, '#311042');
+            gradient.addColorStop(0.5, '#12072b');
+            gradient.addColorStop(1, '#050212');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, w, h);
+
+            // Draw glowing synthwave grid background
+            ctx.strokeStyle = 'rgba(139, 92, 246, 0.15)';
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < w; i += 40) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, h);
+                ctx.stroke();
+            }
+            for (let j = 0; j < h; j += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, j);
+                ctx.lineTo(w, j);
+                ctx.stroke();
+            }
+
+            // Interactive coordinate targeting offsets for head/eyes
+            const targetX = (state.mouseX - w / 2) * 0.08;
+            const targetY = (state.mouseY - h / 2) * 0.08;
+
+            const centerX = w / 2 + targetX;
+            const centerY = h / 2 + targetY + 20 + pulse * 5;
+
+            // Draw shadow/glow behind avatar
+            ctx.shadowColor = '#ec4899';
+            ctx.shadowBlur = 20 + pulse * 10;
+
+            // Shoulder and collar silhouette
+            ctx.fillStyle = '#1e1b4b';
+            ctx.beginPath();
+            ctx.moveTo(centerX - 120, centerY + 250);
+            ctx.quadraticCurveTo(centerX - 100, centerY + 130, centerX, centerY + 135);
+            ctx.quadraticCurveTo(centerX + 100, centerY + 130, centerX + 120, centerY + 250);
+            ctx.closePath();
+            ctx.fill();
+
+            // Cool neon jacket stripes
+            ctx.strokeStyle = '#ec4899';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(centerX - 80, centerY + 250);
+            ctx.lineTo(centerX - 25, centerY + 175);
+            ctx.moveTo(centerX + 80, centerY + 250);
+            ctx.lineTo(centerX + 25, centerY + 175);
+            ctx.stroke();
+
+            // Neck
+            ctx.fillStyle = '#fbcfe8';
+            ctx.fillRect(centerX - 25, centerY + 80, 50, 70);
+
+            // Face base shape
+            ctx.fillStyle = '#fce7f3';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 75, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Reset shadows for details
+            ctx.shadowBlur = 0;
+
+            // Cheerful glowing cheeks
+            ctx.fillStyle = 'rgba(236, 72, 153, 0.25)';
+            ctx.beginPath();
+            ctx.arc(centerX - 40, centerY + 20, 15, 0, Math.PI * 2);
+            ctx.arc(centerX + 40, centerY + 20, 15, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Eyebrows
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(centerX - 45, centerY - 25);
+            ctx.quadraticCurveTo(centerX - 30, centerY - 32, centerX - 15, centerY - 24);
+            ctx.moveTo(centerX + 15, centerY - 24);
+            ctx.quadraticCurveTo(centerX + 30, centerY - 32, centerX + 45, centerY - 25);
+            ctx.stroke();
+
+            // Smart Interactive Eyes (tracking target cursor)
+            const eyeOffsetX = (state.mouseX - w / 2) * 0.012;
+            const eyeOffsetY = (state.mouseY - h / 2) * 0.012;
+
+            const isBlinking = (state.animationFrameCounter % 180 < 10);
+
+            if (isBlinking) {
+                // Blink lines
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(centerX - 40, centerY - 5);
+                ctx.lineTo(centerX - 15, centerY - 5);
+                ctx.moveTo(centerX + 15, centerY - 5);
+                ctx.lineTo(centerX + 40, centerY - 5);
+                ctx.stroke();
+            } else {
+                // Open eyes with pupils
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(centerX - 28, centerY - 6, 12, 0, Math.PI * 2);
+                ctx.arc(centerX + 28, centerY - 6, 12, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Pupil + reflection highlight
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(centerX - 28 + eyeOffsetX, centerY - 6 + eyeOffsetY, 6, 0, Math.PI * 2);
+                ctx.arc(centerX + 28 + eyeOffsetX, centerY - 6 + eyeOffsetY, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(centerX - 30 + eyeOffsetX, centerY - 9 + eyeOffsetY, 2.5, 0, Math.PI * 2);
+                ctx.arc(centerX + 26 + eyeOffsetX, centerY - 9 + eyeOffsetY, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Smiling Mouth
+            ctx.strokeStyle = '#be185d';
+            ctx.lineWidth = 4.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY + 25, 18, 0, Math.PI, false);
+            ctx.stroke();
+
+            // Stylish pink and purple neon hair frame
+            ctx.fillStyle = '#db2777';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY - 45, 80, Math.PI, 0, false);
+            // Left hair strand
+            ctx.quadraticCurveTo(centerX - 80, centerY - 10, centerX - 85, centerY + 80);
+            ctx.quadraticCurveTo(centerX - 70, centerY + 60, centerX - 60, centerY + 20);
+            // Right hair strand
+            ctx.quadraticCurveTo(centerX + 80, centerY - 10, centerX + 85, centerY + 80);
+            ctx.quadraticCurveTo(centerX + 70, centerY + 60, centerX + 60, centerY + 20);
+            ctx.closePath();
+            ctx.fill();
+
+            // Front aesthetic bangs
+            ctx.fillStyle = '#ec4899';
+            ctx.beginPath();
+            ctx.moveTo(centerX - 80, centerY - 40);
+            ctx.quadraticCurveTo(centerX - 40, centerY - 25, centerX - 10, centerY - 45);
+            ctx.quadraticCurveTo(centerX + 30, centerY - 25, centerX + 80, centerY - 40);
+            ctx.lineTo(centerX + 80, centerY - 55);
+            ctx.lineTo(centerX - 80, centerY - 55);
+            ctx.closePath();
+            ctx.fill();
+
+            // Cute Glasses Frame
+            ctx.strokeStyle = '#8b5cf6';
+            ctx.lineWidth = 4.5;
+            ctx.shadowColor = '#8b5cf6';
+            ctx.shadowBlur = 8;
+            ctx.strokeRect(centerX - 48, centerY - 18, 36, 24);
+            ctx.strokeRect(centerX + 12, centerY - 18, 36, 24);
+            ctx.beginPath();
+            ctx.moveTo(centerX - 12, centerY - 6);
+            ctx.lineTo(centerX + 12, centerY - 6);
+            ctx.stroke();
+            ctx.shadowBlur = 0; // reset
+
+            // Floating aesthetic bubbles in backdrop
+            ctx.fillStyle = 'rgba(236, 72, 153, 0.15)';
+            for (let i = 0; i < 6; i++) {
+                const bubbleX = (Math.sin(state.animationFrameCounter * 0.01 + i) * 150) + (w / 2) + (i * 50) - 150;
+                const bubbleY = ((state.animationFrameCounter + (i * 120)) % (h + 100)) - 50;
+                ctx.beginPath();
+                ctx.arc(bubbleX, h - bubbleY, 15 + (i * 5), 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Interactive instruction banner at bottom center of feed
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+            ctx.fillRect(w / 2 - 160, h - 35, 320, 24);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '10px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText("✨ Move cursor on viewfinder to interact with simulator ✨", w / 2, h - 19);
+        }
+
+        // Standard CSS-based JS pixel filters mapped to Context canvas
+        function applyCanvasFilter(ctx, w, h) {
+            switch (state.activeFilter) {
+                case 'grayscale':
+                    ctx.filter = 'grayscale(100%) contrast(1.1)';
+                    break;
+                case 'warm':
+                    ctx.filter = 'sepia(30%) saturate(140%) hue-rotate(-10deg)';
+                    break;
+                case 'cool':
+                    ctx.filter = 'saturate(110%) hue-rotate(20deg) contrast(0.95)';
+                    break;
+                case 'sepia':
+                    ctx.filter = 'sepia(100%) brightness(0.9) contrast(1.1)';
+                    break;
+                case 'cyber':
+                    ctx.filter = 'saturate(200%) hue-rotate(-45deg) contrast(1.3)';
+                    break;
+                case 'normal':
+                default:
+                    ctx.filter = 'none';
+                    break;
+            }
+
+            // We draw the Canvas again with filters to apply them
+            ctx.save();
+            ctx.globalCompositeOperation = 'copy';
+            ctx.drawImage(canvas, 0, 0);
+            ctx.restore();
+            ctx.filter = 'none'; // reset filter for subsequent overlay vector drawing layers
+        }
+
+        function drawSelectedTemplate(ctx, w, h) {
+            const customText = document.getElementById('frame-custom-text').value || "SMILE!";
+            const customSub = document.getElementById('frame-custom-sub').value || "THE AESTHETIC ISSUE";
+
+            switch (state.activeFrame) {
+                case 'polaroid':
+                    // Polaroid framing design
+                    ctx.fillStyle = '#ffffff';
+
+                    // Left, Top, Right Borders
+                    ctx.fillRect(0, 0, 45, h); // Left border
+                    ctx.fillRect(0, 0, w, 45); // Top border
+                    ctx.fillRect(w - 45, 0, 45, h); // Right border
+                    ctx.fillRect(0, h - 120, w, 120); // Bottom wider border
+
+                    // Inner border outline
+                    ctx.strokeStyle = '#e2e8f0';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(45, 45, w - 90, h - 165);
+
+                    // Polaroid Handwritten Signature Text
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 32px "Playfair Display", serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(customText, w / 2, h - 50);
+                    break;
+
+                case 'cyberpunk':
+                    // Futuristic Sci-Fi overlay
+                    // Neon borders and diagnostic indicators
+                    ctx.strokeStyle = '#ec4899'; // Hot pink line border
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(15, 15, w - 30, h - 30);
+
+                    ctx.strokeStyle = '#8b5cf6'; // Violet inner corner notches
+                    ctx.lineWidth = 6;
+
+                    // Top Left notch
+                    ctx.beginPath();
+                    ctx.moveTo(10, 80); ctx.lineTo(10, 10); ctx.lineTo(80, 10);
+                    ctx.stroke();
+
+                    // Bottom Right notch
+                    ctx.beginPath();
+                    ctx.moveTo(w - 10, h - 80); ctx.lineTo(w - 10, h - 10); ctx.lineTo(w - 80, h - 10);
+                    ctx.stroke();
+
+                    // Diagnostics Data
+                    ctx.fillStyle = '#ec4899';
+                    ctx.font = '11px "Share Tech Mono", monospace';
+                    ctx.textAlign = 'left';
+                    ctx.fillText("SYSTEM_STATUS: REC_ACTIVE", 30, 40);
+                    ctx.fillText("GRID_LOCK: ON (4:3 RATIO)", 30, 55);
+                    ctx.fillText("TARGET_LOCKED", w - 150, 40);
+
+                    // Crosshair overlay center
+                    ctx.strokeStyle = '#8b5cf6';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(w / 2, h / 2, 40, 0, 2 * Math.PI);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#ec4899';
+                    ctx.beginPath();
+                    ctx.arc(w / 2, h / 2, 3, 0, 2 * Math.PI);
+                    ctx.fill();
+                    break;
+
+                case 'flowers':
+                    // Cute aesthetic floral framework border
+                    ctx.strokeStyle = '#fbcfe8'; // Soft pink border
+                    ctx.lineWidth = 12;
+                    ctx.strokeRect(6, 6, w - 12, h - 12);
+
+                    // Drawing emojis onto frame corners
+                    ctx.font = '40px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+
+                    // Floral nodes
+                    ctx.fillText('🌸', 40, 40);
+                    ctx.fillText('✨', w - 40, 40);
+                    ctx.fillText('🌸', 40, h - 40);
+                    ctx.fillText('✨', w - 40, h - 40);
+                    ctx.fillText('🎀', w / 2, 30);
+                    break;
+
+                case 'magazine':
+                    // Sleek Glamour Magazine cover design layout
+                    // Top Heading
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'italic 900 78px "Playfair Display", serif';
+                    ctx.textAlign = 'center';
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                    ctx.shadowBlur = 8;
+                    ctx.fillText("GLAMOUR", w / 2, 100);
+                    ctx.shadowBlur = 0; // reset shadow
+
+                    // Magazine side highlights
+                    ctx.fillStyle = '#ec4899';
+                    ctx.font = 'bold 15px "Inter", sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText("SNAPSTUDIO EXCLUSIVE", 40, 180);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '900 24px "Inter", sans-serif';
+                    ctx.fillText(customText, 40, 210);
+
+                    ctx.font = '300 13px "Inter", sans-serif';
+                    ctx.fillText(customSub, 40, 230);
+
+                    // Barcode in the bottom corner
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(w - 120, h - 80, 80, 45);
+                    ctx.fillStyle = '#000000';
+                    ctx.font = '9px "Share Tech Mono", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText("||||| ||| ||", w - 80, h - 55);
+                    ctx.fillText("540391", w - 80, h - 43);
+                    break;
+
+                case 'vhs':
+                    // Retro home video layout frame
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(10, 10, w - 20, h - 20);
+
+                    // VHS details
+                    ctx.fillStyle = '#22c55e'; // Retro green dot
+                    ctx.beginPath();
+                    ctx.arc(40, 40, 6, 0, 2 * Math.PI);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '22px "Share Tech Mono", monospace';
+                    ctx.textAlign = 'left';
+                    ctx.fillText("PLAY ▷", 60, 48);
+
+                    ctx.fillText("SP 1:20:45", 40, h - 40);
+
+                    // Display actual live clock values
+                    const timeNow = document.getElementById('vhs-time-stamp').innerText;
+                    ctx.fillText(timeNow, w - 160, h - 40);
+                    break;
+
+                case 'none':
+                default:
+                    // Clean stream view frame border optional outline
+                    ctx.strokeStyle = 'rgba(236, 72, 153, 0.15)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(1, 1, w - 2, h - 2);
+                    break;
+            }
+        }
+
+        // Trigger on change text parameters to sync instantly
+        function triggerRedraw() { }
+
+        function setFrame(frameKey) {
+            state.activeFrame = frameKey;
+
+            // Highlight frame selector UI
+            document.querySelectorAll('.frame-select-btn').forEach(btn => {
+                btn.className = "frame-select-btn p-3 bg-slate-950 border-2 border-slate-800 rounded-2xl flex flex-col items-center justify-center text-center hover:border-brand-500 transition-all gap-1.5 text-slate-400";
+            });
+
+            // Set dynamic frame input configurations
+            const promptBox = document.getElementById('canvas-text-prompt-box');
+            const frameLabel = document.getElementById('active-frame-label');
+
+            if (frameKey === 'none') {
+                promptBox.classList.add('hidden');
+                frameLabel.innerText = "None (Clean View)";
+            } else {
+                promptBox.classList.remove('hidden');
+                promptBox.classList.add('grid');
+                frameLabel.innerText = frameKey.toUpperCase();
+            }
+
+            // Find event sender node to mark success active state
+            const buttons = document.querySelectorAll('.frame-select-btn');
+            const keys = ['none', 'polaroid', 'cyberpunk', 'flowers', 'magazine', 'vhs'];
+            const idx = keys.indexOf(frameKey);
+            if (idx !== -1) {
+                buttons[idx].className = "frame-select-btn p-3 bg-slate-950 border-2 border-brand-500 rounded-2xl flex flex-col items-center justify-center text-center hover:border-brand-500 transition-all gap-1.5 text-white";
+            }
+
+            triggerToast(`Selected Frame: ${frameKey.toUpperCase()}`);
+        }
+
+        function setFilter(filterKey, element) {
+            state.activeFilter = filterKey;
+
+            // Reset filters highlight buttons
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.className = "filter-btn flex-shrink-0 px-4 py-2 bg-slate-950 text-slate-300 hover:text-white text-[11px] font-bold rounded-xl border border-slate-800 transition-all";
+            });
+
+            element.className = "filter-btn flex-shrink-0 px-4 py-2 bg-brand-500 text-white text-[11px] font-bold rounded-xl border border-transparent transition-all";
+            document.getElementById('active-filter-label').innerText = element.innerText;
+
+            triggerToast(`Applied Filter: ${element.innerText}`);
+        }
+
+        // Cycle countdown values
+        function cycleTimer() {
+            if (state.countdownValue === 0) {
+                state.countdownValue = 3;
+                document.getElementById('timer-label').innerText = "3s";
+                document.getElementById('timer-icon').className = "fa-solid fa-clock text-sm text-brand-500";
+            } else if (state.countdownValue === 3) {
+                state.countdownValue = 5;
+                document.getElementById('timer-label').innerText = "5s";
+                document.getElementById('timer-icon').className = "fa-solid fa-clock text-sm text-brand-500 animate-spin-slow";
+            } else {
+                state.countdownValue = 0;
+                document.getElementById('timer-label').innerText = "Off";
+                document.getElementById('timer-icon').className = "fa-solid fa-clock text-sm text-slate-400";
+            }
+            triggerToast(`Timer set: ${state.countdownValue === 0 ? 'OFF' : state.countdownValue + ' seconds'}`);
+        }
+
+        function toggleFlash() {
+            state.isFlashEnabled = !state.isFlashEnabled;
+            const statusEl = document.getElementById('flash-status');
+            const flashBtn = document.getElementById('btn-flash');
+            if (state.isFlashEnabled) {
+                statusEl.innerText = "ON";
+                flashBtn.className = "bg-slate-950 hover:bg-slate-850 border border-brand-500/50 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 text-white";
+            } else {
+                statusEl.innerText = "OFF";
+                flashBtn.className = "bg-slate-950 hover:bg-slate-850 border border-slate-800 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 text-slate-400";
+            }
+            triggerToast(`Selfie flash toggled: ${state.isFlashEnabled ? 'ACTIVE' : 'DISABLED'}`);
+        }
+
+        function toggleSound() {
+            state.isSoundEnabled = !state.isSoundEnabled;
+            const soundStatus = document.getElementById('sound-status');
+            const soundIcon = document.getElementById('sound-icon');
+            if (state.isSoundEnabled) {
+                soundStatus.innerText = "ON";
+                soundIcon.className = "fa-solid fa-volume-high text-brand-500";
+            } else {
+                soundStatus.innerText = "OFF";
+                soundIcon.className = "fa-solid fa-volume-xmark text-slate-500";
+            }
+        }
+
+        // Sound generator synthesized via Web Audio API (highly compliant - no external audio files required!)
+        function playShutterSound() {
+            if (!state.isSoundEnabled) return;
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+                // 1. Shutter snap white noise block
+                const bufferSize = audioCtx.sampleRate * 0.1; // 100ms
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noiseNode = audioCtx.createBufferSource();
+                noiseNode.buffer = buffer;
+
+                // Noise volume decay envelope
+                const noiseGain = audioCtx.createGain();
+                noiseGain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                noiseGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+                // Noise filter
+                const bandpass = audioCtx.createBiquadFilter();
+                bandpass.type = 'bandpass';
+                bandpass.frequency.value = 1000;
+
+                noiseNode.connect(bandpass);
+                bandpass.connect(noiseGain);
+                noiseGain.connect(audioCtx.destination);
+
+                // 2. High-pitch metallic beep snap
+                const osc = audioCtx.createOscillator();
+                const oscGain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.12);
+
+                oscGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                oscGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+
+                osc.connect(oscGain);
+                oscGain.connect(audioCtx.destination);
+
+                // Fire playback
+                noiseNode.start();
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+            } catch (err) {
+                console.warn("Audio context failed to play sound:", err);
+            }
+        }
+
+        function switchMode(mode) {
+            if (state.isRecording) {
+                triggerToast("Cannot switch camera modes while recording video.", "error");
+                return;
+            }
+
+            state.activeMode = mode;
+            const photoTab = document.getElementById('mode-photo');
+            const videoTab = document.getElementById('mode-video');
+            const shutterInner = document.getElementById('shutter-inner');
+            const shutterInnerVideo = document.getElementById('shutter-inner-video');
+
+            if (mode === 'photo') {
+                photoTab.className = "flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2";
+                videoTab.className = "flex-1 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 text-xs font-bold transition-all flex items-center justify-center gap-2";
+
+                // Morph shutter button to photo mode (round)
+                shutterInner.className = "h-full w-full rounded-full bg-gradient-to-tr from-brand-600 to-brand-accent transition-all duration-300";
+                shutterInnerVideo.className = "h-6 w-6 rounded bg-rose-600 scale-0 opacity-0 absolute transition-all duration-300";
+                triggerToast("Switched to Photo (Selfie) capture mode.");
+            } else {
+                videoTab.className = "flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2";
+                photoTab.className = "flex-1 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 text-xs font-bold transition-all flex items-center justify-center gap-2";
+
+                // Morph shutter button to video mode (square start indicators)
+                shutterInner.className = "h-full w-full rounded-full bg-slate-800 transition-all duration-300";
+                shutterInnerVideo.className = "h-6 w-6 rounded bg-rose-600 scale-100 opacity-100 absolute transition-all duration-300";
+                triggerToast("Switched to Video recording mode.");
+            }
+        }
+
+        // Unified shutter action hub (handles Countdown triggers)
+        function triggerAction() {
+            if (state.isRecording) {
+                // Instantly stop video recording
+                stopVideoRecording();
+                return;
+            }
+
+            if (state.countdownValue > 0) {
+                // Run animated countdown numbers first
+                const overlay = document.getElementById('countdown-overlay');
+                const numberEl = document.getElementById('countdown-number');
+                let timerValue = state.countdownValue;
+
+                overlay.classList.remove('opacity-0');
+                overlay.classList.add('opacity-100');
+                numberEl.innerText = timerValue;
+                numberEl.className = "text-9xl font-black text-brand-500 scale-100 transition-transform duration-300";
+
+                const soundInterval = setInterval(() => {
+                    if (state.isSoundEnabled) {
+                        // Play small beep each count
+                        try {
+                            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                            const osc = ctx.createOscillator();
+                            const gainNode = ctx.createGain();
+                            osc.connect(gainNode);
+                            gainNode.connect(ctx.destination);
+                            osc.frequency.value = 800;
+                            gainNode.gain.setValueAtTime(0.05, ctx.currentTime);
+                            osc.start();
+                            osc.stop(ctx.currentTime + 0.05);
+                        } catch (e) { }
+                    }
+                }, 1000);
+
+                const countInterval = setInterval(() => {
+                    timerValue--;
+                    if (timerValue > 0) {
+                        numberEl.innerText = timerValue;
+                    } else {
+                        clearInterval(countInterval);
+                        clearInterval(soundInterval);
+                        overlay.classList.remove('opacity-100');
+                        overlay.classList.add('opacity-0');
+
+                        // Proceed with capture
+                        executeCoreAction();
+                    }
+                }, 1000);
+            } else {
+                executeCoreAction();
+            }
+        }
+
+        // Triggers correct camera engine modes
+        function executeCoreAction() {
+            if (state.activeMode === 'photo') {
+                takeSelfieSnapshot();
+            } else {
+                startVideoRecording();
+            }
+        }
+
+        function takeSelfieSnapshot() {
+            // Apply flash animation overlay if enabled
+            if (state.isFlashEnabled) {
+                const flashOverlay = document.getElementById('flash-overlay');
+                flashOverlay.style.opacity = '1';
+                setTimeout(() => {
+                    flashOverlay.style.opacity = '0';
+                }, 150);
+            }
+
+            // Play simulated shutter audio snap sound
+            playShutterSound();
+
+            // Export current viewfinder drawing to high-quality image format
+            const dataURL = canvas.toDataURL('image/png');
+
+            const newCapture = {
+                id: Date.now().toString(),
+                type: 'photo',
+                dataUrl: dataURL,
+                date: new Date().toLocaleString()
+            };
+
+            state.captures.unshift(newCapture);
+            saveGalleryToLocalStorage();
+            renderGalleryUI();
+            triggerToast("Selfie taken successfully with frame template!");
+        }
+
+        async function startVideoRecording() {
+            if (state.isRecording) return;
+
+            state.recordedChunks = [];
+
+            // To record video with active design elements, we capture directly from canvas
+            const canvasStream = canvas.captureStream(30); // 30 FPS stream
+
+            // Grab audio track if live camera is working
+            if (!state.useVirtualFeed && state.cameraStream && state.cameraStream.getAudioTracks().length > 0) {
+                const audioTrack = state.cameraStream.getAudioTracks()[0];
+                canvasStream.addTrack(audioTrack);
+            }
+
+            let options = { mimeType: 'video/webm;codecs=vp9,opus' };
+            if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                options = { mimeType: 'video/webm;codecs=vp8,opus' };
+            }
+            if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                options = { mimeType: 'video/webm' };
+            }
+
+            try {
+                state.mediaRecorder = new MediaRecorder(canvasStream, options);
+
+                state.mediaRecorder.ondataavailable = function (e) {
+                    if (e.data && e.data.size > 0) {
+                        state.recordedChunks.push(e.data);
+                    }
+                };
+
+                state.mediaRecorder.onstop = function () {
+                    const blob = new Blob(state.recordedChunks, { type: 'video/webm' });
+                    const videoURL = URL.createObjectURL(blob);
+
+                    const newCapture = {
+                        id: Date.now().toString(),
+                        type: 'video',
+                        dataUrl: videoURL, // Session object URL
+                        date: new Date().toLocaleString()
+                    };
+
+                    state.captures.unshift(newCapture);
+                    saveGalleryToLocalStorage();
+                    renderGalleryUI();
+                    triggerToast("Video recording completed with overlays!");
+                };
+
+                // Start active recording blocks
+                state.mediaRecorder.start();
+                state.isRecording = true;
+
+                // Sound beep start indicator
+                playShutterSound();
+
+                // UI indicators
+                document.getElementById('recording-dot').classList.remove('hidden');
+                document.getElementById('recording-dot').classList.add('flex');
+
+                // Adjust shutter morph indicator
+                document.getElementById('shutter-inner-video').className = "h-4 w-4 rounded bg-rose-600 scale-100 opacity-100 absolute transition-all duration-300";
+
+                // Initialize duration clock counters
+                state.recordingSeconds = 0;
+                document.getElementById('recording-duration').innerText = "00:00";
+
+                state.recordingTimerInterval = setInterval(() => {
+                    state.recordingSeconds++;
+                    const minutes = Math.floor(state.recordingSeconds / 60);
+                    const seconds = state.recordingSeconds % 60;
+                    document.getElementById('recording-duration').innerText =
+                        `${minutes < 10 ? '0' : ''}${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+                }, 1000);
+
+                triggerToast("Recording started. Overlays and filters are baking live!");
+            } catch (err) {
+                console.error("Failed to start MediaRecorder:", err);
+                triggerToast("Failed to initialize video recording logic.", "error");
+            }
+        }
+
+        function stopVideoRecording() {
+            if (!state.isRecording) return;
+
+            clearInterval(state.recordingTimerInterval);
+            state.mediaRecorder.stop();
+            state.isRecording = false;
+
+            // Stop play tone sound
+            playShutterSound();
+
+            document.getElementById('recording-dot').classList.remove('flex');
+            document.getElementById('recording-dot').classList.add('hidden');
+
+            // Reset shutter morph button
+            document.getElementById('shutter-inner-video').className = "h-6 w-6 rounded bg-rose-600 scale-100 opacity-100 absolute transition-all duration-300";
+        }
+
+        function saveGalleryToLocalStorage() {
+            // Store only photos to avoid exceeding the 5MB localStorage limit.
+            const serializableList = state.captures
+                .filter(cap => cap.type === 'photo')
+                .slice(0, 10);
+
+            localStorage.setItem('snapstudio_media_list', JSON.stringify(serializableList));
+        }
+
+        function renderGalleryUI() {
+            const container = document.getElementById('gallery-container');
+            container.innerHTML = '';
+
+            if (state.captures.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-10 flex flex-col items-center text-center text-slate-500 border border-dashed border-slate-800 rounded-2xl w-full">
+                        <i class="fa-regular fa-image text-3xl mb-1.5 text-slate-600"></i>
+                        <p class="text-xs font-semibold">Your captured media files list is currently empty.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            state.captures.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "group relative aspect-square bg-slate-950 rounded-2xl overflow-hidden border border-slate-800/80 hover:border-brand-500/50 shadow-lg transition-all cursor-pointer";
+
+                let mediaElement = '';
+                if (item.type === 'photo') {
+                    mediaElement = `<img src="${item.dataUrl}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-300" alt="Capture thumbnail">`;
+                } else {
+                    // Custom fallback player/thumbnail for videos
+                    mediaElement = `
+                        <div class="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-brand-500 group-hover:scale-105 transition-all duration-300">
+                            <i class="fa-solid fa-circle-play text-3xl"></i>
+                            <span class="text-[9px] uppercase tracking-wider font-extrabold text-slate-400 mt-1.5">Video File</span>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    ${mediaElement}
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 p-3 flex flex-col justify-between items-stretch z-10">
+                        <span class="text-[9px] bg-slate-900 border border-slate-800/80 rounded px-1.5 py-0.5 text-slate-300 font-bold self-start">${item.type.toUpperCase()}</span>
+                        <div class="flex justify-between items-center gap-1.5">
+                            <button onclick="openPreview('${item.id}', event)" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white p-2 rounded-xl text-center text-[10px] font-extrabold transition-all">
+                                <i class="fa-solid fa-expand"></i> View
+                            </button>
+                            <button onclick="deleteCapture('${item.id}', event)" class="bg-slate-900 hover:bg-rose-950/40 text-slate-400 hover:text-rose-500 p-2 rounded-xl transition-all" title="Delete captured file">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        // Opens dynamic modal viewer for download files
+        function openPreview(itemId, event) {
+            if (event) event.stopPropagation();
+
+            const item = state.captures.find(c => c.id === itemId);
+            if (!item) return;
+
+            const modal = document.getElementById('preview-modal');
+            const imgNode = document.getElementById('modal-img-node');
+            const videoNode = document.getElementById('modal-video-node');
+            const typeInfo = document.getElementById('modal-type-info');
+            const downloadBtn = document.getElementById('modal-download-btn');
+            const copyBtn = document.getElementById('modal-copy-btn');
+
+            modal.classList.remove('hidden');
+
+            if (item.type === 'photo') {
+                imgNode.src = item.dataUrl;
+                imgNode.classList.remove('hidden');
+                videoNode.classList.add('hidden');
+                typeInfo.innerText = `Captured: Photo (${item.date})`;
+
+                downloadBtn.href = item.dataUrl;
+                downloadBtn.download = `snapstudio_selfie_${item.id}.png`;
+                copyBtn.classList.remove('hidden');
+            } else {
+                videoNode.src = item.dataUrl;
+                videoNode.classList.remove('hidden');
+                imgNode.classList.add('hidden');
+                typeInfo.innerText = `Captured: Video (${item.date})`;
+
+                downloadBtn.href = item.dataUrl;
+                downloadBtn.download = `snapstudio_video_${item.id}.webm`;
+                copyBtn.classList.add('hidden'); // Cannot easily copy raw video streams to clipboard via browser
+            }
+        }
+
+        function closePreviewModal() {
+            document.getElementById('preview-modal').classList.add('hidden');
+            document.getElementById('modal-video-node').pause();
+        }
+
+        // Copy photos to clipboard
+        async function copyModalToClipboard() {
+            const imgNode = document.getElementById('modal-img-node');
+            if (imgNode.classList.contains('hidden')) return;
+
+            try {
+                // Fetch the canvas dataURL converted to blob
+                const response = await fetch(imgNode.src);
+                const blob = await response.blob();
+
+                await navigator.clipboard.write([
+                    new ClipboardItem({
+                        [blob.type]: blob
+                    })
+                ]);
+                triggerToast("Photo frame copied to clipboard successfully!");
+            } catch (err) {
+                // Standard secure fallback mechanism
+                triggerToast("Clipboard direct access restricted in previews.", "info");
+            }
+        }
+
+        function deleteCapture(itemId, event) {
+            if (event) event.stopPropagation();
+
+            state.captures = state.captures.filter(c => c.id !== itemId);
+            saveGalleryToLocalStorage();
+            renderGalleryUI();
+            triggerToast("Media file removed from session list.", "info");
+        }
+
+        function clearGallery() {
+            state.captures = [];
+            saveGalleryToLocalStorage();
+            renderGalleryUI();
+            triggerToast("All captured photos and videos cleared.", "info");
+        }
+    </script>
+</body>
+
+</html>
